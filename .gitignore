@@ -1,0 +1,17 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# 抓包数据 / 真实设备数据（含隐私，永不入库）
+*.pcap
+*.jsonl
+data/
+*.log
+
+# 临时产物
+node_modules/
+dist/
+.bak/

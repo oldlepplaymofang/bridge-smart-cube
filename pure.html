@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0f12" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="纯计时" />
+<meta name="format-detection" content="telephone=no" />
+<title>纯计时器</title>
+<style>
+  :root{
+    --bg:#0d0f12; --fg:#f2f4f7; --dim:#7c8798; --line:#1e232b; --best:#4ade80;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f7f8fa; --fg:#12151a; --dim:#8892a0; --line:#e3e7ee; --best:#16a34a; }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    overflow:hidden; overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+    touch-action:manipulation;
+    -webkit-text-size-adjust:100%;
+  }
+  #stage{
+    position:fixed; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px)
+            calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+    cursor:pointer;
+  }
+  #clock{
+    font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;
+    font-size:clamp(56px, 22vw, 190px);
+    line-height:1; letter-spacing:-0.02em;
+    font-weight:500;
+    transition:color .12s ease;
+  }
+  body.running #clock{ color:var(--fg); }
+  body.stopped #clock{ color:var(--fg); }
+  #recent{
+    position:absolute; left:0; right:0;
+    bottom:calc(env(safe-area-inset-bottom) + 22px);
+    display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
+    padding:0 18px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:15px; color:var(--dim);
+  }
+  #recent .r{ white-space:nowrap; }
+  #recent .r.best{ color:var(--best); }
+  #hint{
+    position:absolute; left:0; right:0;
+    bottom:calc(env(safe-area-inset-bottom) + 4px);
+    text-align:center; font-size:11px; letter-spacing:.06em; color:var(--dim);
+    opacity:.7; pointer-events:none;
+    transition:opacity .4s ease;
+  }
+  body.running #hint, body.hasRec #hint{ opacity:0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="clock">0.00</div>
+  <div id="recent"></div>
+  <div id="hint">点屏幕开始 · 再点停止 · 长按成绩清空</div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var KEY='pure_timer_v1';
+  var clock=document.getElementById('clock');
+  var recentEl=document.getElementById('recent');
+  var body=document.body;
+
+  var state='idle';          /* idle | running | stopped */
+  var t0=0, raf=0, lastToggle=0, lastMs=0;
+  var times=loadRec();
+
+  function loadRec(){
+    try{
+      var a=JSON.parse(localStorage.getItem(KEY)||'[]');
+      return Array.isArray(a)?a.filter(function(x){return typeof x==='number'&&isFinite(x)&&x>0}).slice(-50):[];
+    }catch(e){ return []; }
+  }
+  function saveRec(){
+    try{ localStorage.setItem(KEY,JSON.stringify(times.slice(-50))); }catch(e){}
+  }
+  function fmt(ms){
+    var s=ms/1000;
+    if(s<60) return s.toFixed(2);
+    var m=Math.floor(s/60), r=s-m*60;
+    return m+':'+(r<10?'0':'')+r.toFixed(2);
+  }
+  function tick(){
+    clock.textContent=fmt(performance.now()-t0);
+    raf=requestAnimationFrame(tick);
+  }
+  function renderRecent(){
+    if(!times.length){ recentEl.textContent=''; body.classList.remove('hasRec'); return; }
+    body.classList.add('hasRec');
+    var best=Math.min.apply(null,times);
+    var tail=times.slice(-5);
+    recentEl.innerHTML=tail.map(function(v){
+      var cls='r'+(v===best?' best':'');
+      return '<span class="'+cls+'">'+fmt(v)+'</span>';
+    }).join('');
+  }
+  function start(){
+    state='running'; lastMs=0;
+    body.classList.remove('stopped'); body.classList.add('running');
+    t0=performance.now();
+    clock.textContent='0.00';
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(tick);
+  }
+  function stop(){
+    lastMs=performance.now()-t0;
+    cancelAnimationFrame(raf);
+    state='stopped';
+    body.classList.remove('running'); body.classList.add('stopped');
+    clock.textContent=fmt(lastMs);
+    if(lastMs>=30){ times.push(Math.round(lastMs)); saveRec(); }
+    renderRecent();
+  }
+  function toggle(){
+    var now=Date.now();
+    if(now-lastToggle<180) return;      /* 防抖：手抖双触 */
+    lastToggle=now;
+    if(state==='idle'||state==='stopped') start(); else stop();
+  }
+
+  /* 整屏点击（pointerdown 响应最快，比 click 少一档延迟） */
+  document.addEventListener('pointerdown',function(e){
+    if(e.button!==undefined&&e.button!==0) return;
+    toggle();
+  },{passive:true});
+
+  /* 长按成绩行清空；短按照样能开始/停止（别留死区） */
+  var pressTimer=0, pressed=false, downAt=0;
+  recentEl.addEventListener('pointerdown',function(e){
+    e.stopPropagation(); pressed=true; downAt=Date.now();
+    pressTimer=setTimeout(function(){
+      if(!pressed) return;
+      if(confirm('清空全部成绩？')){ times=[]; saveRec(); renderRecent(); }
+      pressed=false;
+    },650);
+  },{passive:true});
+  recentEl.addEventListener('pointerup',function(){
+    pressed=false; clearTimeout(pressTimer);
+    if(Date.now()-downAt<400) toggle();
+  },{passive:true});
+  ['pointercancel','pointerleave'].forEach(function(ev){
+    recentEl.addEventListener(ev,function(){ pressed=false; clearTimeout(pressTimer); },{passive:true});
+  });
+
+  /* 切后台自动停表（避免回来后时间虚高） */
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden&&state==='running') stop();
+  });
+
+  /* 防双击缩放 / 双击选词 / 右键菜单 */
+  document.addEventListener('dblclick',function(e){ e.preventDefault(); },{passive:false});
+  document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  document.addEventListener('gesturestart',function(e){ e.preventDefault(); });
+
+  renderRecent();
+  clock.textContent='0.00';
+})();
+</script>
+</body>
+</html>

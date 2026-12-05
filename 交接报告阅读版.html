@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能魔方计时与回看工具 · 开源交接报告</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1f2328; --sub:#57606a; --line:#d8dee4;
+  --accent:#0969da; --code-bg:#0d1117; --code-ink:#e6edf3; --quote:#fff8c5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+#layout{display:flex;max-width:1400px;margin:0 auto}
+#toc{width:260px;flex:none;position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line);background:var(--panel)}
+#toc .t{font-weight:700;font-size:15px;margin-bottom:14px;color:var(--ink)}
+#toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--sub);font-size:13px;margin-bottom:2px}
+#toc a:hover{background:#eef2f6;color:var(--accent);text-decoration:none}
+main{flex:1;min-width:0;padding:36px 48px 80px;background:var(--panel)}
+h1{font-size:30px;line-height:1.35;margin:0 0 22px;padding-bottom:18px;border-bottom:2px solid var(--line)}
+h2{font-size:22px;margin:44px 0 16px;padding:8px 0 8px 14px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+h3{font-size:18px;margin:28px 0 12px;color:#24292f}
+p{margin:12px 0}
+code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;background:#eff1f3;color:#0550ae;padding:2px 5px;border-radius:4px;font-size:13px}
+pre{background:var(--code-bg);color:var(--code-ink);padding:18px 20px;border-radius:8px;overflow:auto;margin:16px 0}
+pre code{background:none;color:inherit;padding:0;font-size:13px;line-height:1.65}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px;display:block;overflow:auto}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{background:#f0f3f6;font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fafbfc}
+blockquote{margin:16px 0;padding:12px 18px;background:var(--quote);border-left:4px solid #d4a72c;border-radius:0 6px 6px 0;color:#5a4b1e}
+ul,ol{padding-left:26px;margin:12px 0}
+li{margin:6px 0}
+hr{border:0;border-top:1px solid var(--line);margin:36px 0}
+strong{font-weight:700}
+@media(max-width:900px){
+  #toc{display:none}
+  main{padding:24px 20px 60px}
+  h1{font-size:24px}
+  h2{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div id="layout">
+<nav id="toc"><div class="t">目录</div><a href="#sec-0">读法（四层，按需取用）</a><a href="#sec-1">0. 数据与隐私声明</a><a href="#sec-2">1. 我们做到了什么（功能边界）</a><a href="#sec-6">2. 整体架构与工程权衡</a><a href="#sec-11">3. 核心技术原理（看图说话的部分）</a><a href="#sec-20">4. 怎么复刻（可执行步骤 + 验收标准）</a><a href="#sec-29">5. 踩坑清单（按代价排序）</a><a href="#sec-30">6. 陀螺仪：有啥说啥</a><a href="#sec-34">7. 没做的、以及别人可以怎么接</a><a href="#sec-38">8. 仓库内容导航</a><a href="#sec-39">9. 最后一句</a></nav>
+<main><h1 id="sec-0">智能魔方计时与回看工具 · 开源交接报告</h1>
+<blockquote>这是一份<strong>交接报告 + 思路展示</strong>，不是产品说明书。<br>目标：让任何一个程序员（或把本文件交给 AI）都能复刻出我们做到的东西。<br>我们<strong>只做了 GAN 系列</strong>，别的品牌怎么做写在最后一章——没做的也直说。</blockquote>
+<hr>
+<h2 id="sec-0">读法（四层，按需取用）</h2>
+<table><thead><tr><th>你是谁</th><th>看哪几章</th></tr></thead><tbody><tr><td>普通读者 / 想了解做了啥</td><td>第 1 章</td></tr><tr><td>技术员 / 老程序员（想知道为什么这么设计）</td><td>第 1、2、3 章</td></tr><tr><td>想动手复刻的人 / AI</td><td>第 4 章（每步都有参数和验收标准）</td></tr><tr><td>想接手维护的人</td><td>第 5、6、7 章（踩坑、验证体系、未做清单）</td></tr></tbody></table>
+<p><strong>一句话定位</strong>：用网页连接智能魔方，实时计时，并在回看时把"转了什么"翻译成公式、自动分段（搭桥 / CMLL / LSE），让复盘不用人肉记步。</p>
+<hr>
+<h2 id="sec-1">0. 数据与隐私声明</h2>
+<ul>
+<li>本报告中所有设备地址一律写为 <code>XX:XX:XX:XX:XX:XX</code>（占位）。</li>
+<li>真实设备的 MAC 属于个人设备标识，<strong>不复现、不打包、不上传</strong>。</li>
+<li>本项目的密钥常量来自公开开源驱动（csTimer / cubing.js / tpscube 的公开代码），我们只做工程整合与验证，<strong>不宣称任何协议秘密</strong>。</li>
+<li>用途定位：<strong>个人自学、非商业</strong>。不分发他人资源，不架公开服务。</li>
+</ul>
+<hr>
+<h2 id="sec-2">1. 我们做到了什么（功能边界）</h2>
+<h3 id="sec-3">1.1 三个成品</h3>
+<table><thead><tr><th>成品</th><th>形态</th><th>能力</th></tr></thead><tbody><tr><td><strong>完整版（实时镜像）</strong></td><td>单文件 HTML + 本地服务</td><td>3D 实时跟转、陀螺仪跟手、逐步回看、公式翻译、流程分段、结算卡、改判</td></tr><tr><td><strong>简约计时器</strong></td><td>网页 + 离线包</td><td>连接即自动识别魔方、转动起表、复原自动停、三段统计、设置 MAC 兜底、静默重连</td></tr><tr><td><strong>纯计时器</strong></td><td>单文件网页</td><td>iOS 可用，点屏开始/再点停止，整屏热区，无蓝牙</td></tr></tbody></table>
+<h3 id="sec-4">1.2 相对"能计时"这件事，我们多做出来的东西</h3>
+<p>只列我们确实做到的，不跟任何现存软件比较：</p>
+<ol>
+<li><strong>自动分段显示</strong>：把一把解法自动切成"左桥 / 右桥 / CMLL / LSE"，并在 LSE 里按用户停顿再切 4a/4b/4c。</li>
+<li><strong>公式翻译 + 逐格验证</strong>：把实际走法按"你手上的朝向"重新命名成公式，并另起一颗坐标系不动的魔方把公式从头放一遍、逐步和原动画比对 54 格，全等才显示——不是猜的。</li>
+<li><strong>参考系自动修</strong>：回看时先验"末态顶面 = 起点顶面色"，不等就自动合成一次中层修正；多解时只提示不擅改。</li>
+<li><strong>错账探测与人工改判</strong>：陀螺仪报的走法和快照打架时，标出可疑的中层认领，允许人工拆回两条外层，改判随导出走、载入时按时间重放。</li>
+<li><strong>零输入连接（AUTOMAC）</strong>：连上魔方抓几包，用 CRC 自洽盲搜出 MAC，用户不用手填。</li>
+<li><strong>陀螺仪跟手</strong>：把设备的重力对齐四元数换算成"手里怎么转画面就怎么转"。</li>
+</ol>
+<h3 id="sec-5">1.3 覆盖范围（诚实）</h3>
+<ul>
+<li><strong>品牌</strong>：只做了 <strong>GAN</strong>，且主要在 <strong>Gen4 服务族</strong>（<code>00000010-...-fff4fff5fff6fff7</code>）。</li>
+<li><strong>代际</strong>：Gen2/Gen3 的服务 UUID 识别写了，密钥路径部分兼容；AiCube 走 Nordic UART 的服务识别写了，第二套密钥表未验证。</li>
+<li><strong>其他品牌</strong>：识别到了服务会告诉你"是哪一族"，但<strong>没有做驱动</strong>。怎么做写在第 7 章。</li>
+<li><strong>平台</strong>：安卓 Chrome / 桌面 Chrome 的网页蓝牙可用。<strong>iOS 网页不支持蓝牙</strong>（纯计时可用）。</li>
+<li><strong>陀螺仪</strong>：有陀螺仪的 GAN 才能用完整版的姿态/参考系功能；没有的只能计时 + 粗分段。第 6 章详述。</li>
+</ul>
+<hr>
+<h2 id="sec-6">2. 整体架构与工程权衡</h2>
+<h3 id="sec-7">2.1 数据流</h3>
+<pre><code>智能魔方 (BLE)
+   │ fff6 通知：20 字节加密帧
+   ▼
+解密层（AES + 重叠双 CBC）──→ 事件流 {MOVE, FACELETS, GYRO, ...}
+   │                              │
+   │                              ├─→ 计时器：MOVE 起表/停表，FACELETS 判复原
+   │                              └─→ 记录：moves/snaps/gyro 全量落盘
+   ▼
+回看引擎（离线）
+   ├─ 对账：走法流 vs 快照序列，按内容对齐（不按时间）
+   ├─ 参考系审计：末态顶面色校验
+   ├─ 公式翻译：走法 → 手里朝向命名 → 逐格验证
+   ├─ 分段：桥/CMLL/LSE 锚点 + 停顿切段
+   └─ 结算卡</code></pre>
+<h3 id="sec-8">2.2 为什么是"单文件 HTML"</h3>
+<ul>
+<li>用户群体是普通玩家，双击/打开网址就能用，<strong>不想装环境</strong>。</li>
+<li>单文件便于离线包分发（配一个只监听 127.0.0.1 的静态服务，因为 Web Bluetooth 要求安全上下文，<code>file://</code> 不算）。</li>
+<li>代价：文件大（完整版 318KB）、代码组织靠注释分区而非模块。</li>
+</ul>
+<h3 id="sec-9">2.3 为什么引擎要抽进 Worker</h3>
+<p>计时器的分析引擎是一个独立的纯计算模块。我们把它整段抽进 Web Worker：</p>
+<ul>
+<li>原因：对账/求解在主线程会卡 UI（实测求解单局最慢 ~800ms）。</li>
+<li>坑：引擎内部读一个全局单例（陀螺仪数据），<strong>不读入参</strong>，所以喂数据时必须喂完整的那个单例，漏了陀螺仪尾步修正只修到 71 步（应 65 步）。</li>
+<li>回归：一个 30 项测试脚本硬断言金标准数据的步数/分段数。</li>
+</ul>
+<h3 id="sec-10">2.4 为什么"改判必须落盘"</h3>
+<p>用户会在回看时人工修正某个走法（比如把误认成中层的拆回两条外层）。这个改判<strong>必须随导出数据一起走</strong>，否则下次载入又变回去。实现上是把改判记录按时间戳重放。</p>
+<hr>
+<h2 id="sec-11">3. 核心技术原理（看图说话的部分）</h2>
+<h3 id="sec-12">3.1 GAN Gen4 协议：帧格式与解密</h3>
+<p>服务 UUID：<code>00000010-0000-fff7-fff6-fff5fff4fff0</code>，通知特征 <code>fff6</code>，每帧 <strong>20 字节密文</strong>。</p>
+<p>密钥派生（盐 = MAC 反序，前 6 字节参与）：</p>
+<pre><code>key[i] = (KEY_BASE[i] + salt[i]) % 255     i = 0..5
+iv[i]  = (IV_BASE[i]  + salt[i]) % 255     i = 0..5
+salt   = MAC 逐字节反转后的 6 字节</code></pre>
+<p>其中（公开常量）：</p>
+<pre><code>KEY_BASE = [1,2,66,40,49,145,22,7,32,5,24,84,66,17,18,83]
+IV_BASE  = [17,3,50,40,33,1,118,39,32,149,120,20,50,18,2,67]</code></pre>
+<p><strong>最容易踩的坑：wire 的第一个块不是 <code>w[0:16]</code>。</strong><br>线上帧是 <code>c1[0:4] ‖ c2[0:16]</code>（两个密文块重叠 12 字节）。正确解密分两步：</p>
+<pre><code>x  = AES⁻¹(w[4:20]) ⊕ IV          // = c1[4:16] ‖ plain[16:20]
+p0 = AES⁻¹(w[0:4] ‖ x[0:12]) ⊕ IV // = plain[0:16]
+plain = p0 ‖ x[12:16]</code></pre>
+<p>注意 CBC 解密时 <code>createDecipheriv('aes-128-cbc')</code> <strong>已经做了 IV 异或</strong>，不要再手动异或一次（我们在这个坑上浪费过几小时）。</p>
+<p>校验：<code>CRC-16/CCITT-FALSE</code>（poly 0x1021，初值 0xFFFF），范围是 <code>plain[0:18)</code>，结果以小端存在 <code>plain[18:20)</code>。真机上 6757/6757 包全通过。</p>
+<h3 id="sec-13">3.2 CRC 作为"盲搜 oracle"</h3>
+<p>CRC 自洽是一个极强的过滤器：随机密钥蒙对的概率是 2⁻¹⁶。于是：</p>
+<pre><code>候选 MAC → 派生 key → 解密 → CRC 自洽？ → 命中</code></pre>
+<p>三个包交叉验证，误判率降到 2⁻⁴⁸。这就是 AUTOMAC 的基础。</p>
+<h3 id="sec-14">3.3 把搜索空间压到 256</h3>
+<p>全空间是 2⁴⁸，不可能穷举。我们靠两条信息把它压到 256：</p>
+<ol>
+<li><strong>设备名末尾 4 位 hex = MAC 后 2 字节</strong>（实测 <code>GANi4_XXXX</code> 的 <code>XXXX</code> 就是 MAC 末两字节的 hex）。</li>
+<li><strong>厂商 OUI（MAC 前 3 字节）可学</strong>：建一个知识库，成功连过的"名字前缀 → OUI"存起来，带种子 OUI 兜底。</li>
+</ol>
+<p>剩下只有 MAC 第 4 字节 = 256 候选。实测 256 候选 &lt; 3ms，全量 25 个唯一包盲搜 117ms 命中。</p>
+<p><strong>搜索空间阶梯（写清楚，避免有人去硬刚全空间）：</strong></p>
+<table><thead><tr><th>已知信息</th><th>未知字节</th><th>候选数</th><th>耗时</th></tr></thead><tbody><tr><td>OUI 已知 + 名字尾</td><td>1</td><td>256</td><td>&lt; 3ms</td></tr><tr><td>OUI 已知 + 无尾</td><td>3</td><td>16.7M</td><td>17~27s</td></tr><tr><td>无 OUI + 名字尾</td><td>4</td><td>4.29G</td><td>~71 分钟</td></tr><tr><td>都没有</td><td>6</td><td>2.8×10¹⁴</td><td>不可行</td></tr></tbody></table>
+<p><strong>OUI 知识库结构</strong>：按"名字前缀"分组，每组记 OUI 及其命中次数、是否用过名字尾、最近使用时间；另有全局 OUI 池 + 种子。前缀连续 miss 3 次标记 suspect，降级到全局池。</p>
+<h3 id="sec-15">3.4 数据等价铁律（为什么逐格比对抓不到中层误判）</h3>
+<p><code>R + L' ≡ M</code>（54 格状态完全相同）。也就是说把一次中层转误判成"外层+反向外层"，逐格比对和 round-trip 都发现不了——因为状态真的一样。</p>
+<p><strong>只有两种方式能作证</strong>：陀螺仪（转的时候中层和外层的姿态不同）和快照的时序。参考系错的表现也特殊：一次错账常成对出现（前后补偿），表象是"中途歪、后来自己变回来"。</p>
+<h3 id="sec-16">3.5 参考系审计：最硬的判据</h3>
+<p><strong>每次拍完都复原，所以末态顶面必须等于起点顶面色。</strong> 不等就说明参考系错了 90°×k。</p>
+<ul>
+<li>这是最硬的判据，比"中间某个锚点像不像"可靠得多。</li>
+<li>我们尝试过用 CMLL 锚点当改善信号，失败——它对拆中层步普遍敏感，几乎任何组合都"改善"，没有区分度。</li>
+<li>修法优先级：相邻同轴反向对合成一条中层 &gt; 单拆唯一解才自动 &gt; 多解只提示。</li>
+</ul>
+<h3 id="sec-17">3.6 倾倒簇（同一时间戳批量事件）内部不可判</h3>
+<p>转快了或结尾时，固件会把 N 条事件挤到同一时间戳。簇内"谁是谁"无解（但净账仍对）。连续模式延续会在簇里认错，所以任何中层改判入口都要开放给人工。</p>
+<h3 id="sec-18">3.7 桥式求解器（完整版里的"最优步数"来源）</h3>
+<p>两个文件：<code>solver-core.js</code>（状态与走法表）+ <code>solver-search.js</code>（搜索）。</p>
+<ul>
+<li><strong>左桥</strong>：IDA* 全局最优，启发式用预计算的距离表（角对 + 棱三元组），并且<strong>收集全部等价最优解</strong>（默认上限 4000）。</li>
+<li><strong>右桥</strong>：全空间 BFS 距离表，31,850,496 项，构建约 366ms（Node 实测），内存约 32MB。</li>
+<li>输出：<code>remainingReport(state)</code> 给出 <code>{total, fbLen, sbLen, fbCount}</code>，即"还剩几步 / 左桥几步 / 右桥几步 / 同局面几条等价最优解"。</li>
+<li>实测：单局求解最慢 ~806ms（15 步打乱，20 局取样）。<strong>必须放 Worker + 懒加载</strong>（点开才建表），否则页面卡。</li>
+<li>多解的用途：同局面左桥最优解中位 6 条、最多 35 条，可以挑"人顺手"的（少用 D/B、少换面），不需要额外搜索。</li>
+</ul>
+<h3 id="sec-19">3.8 朝向数学（陀螺仪跟手）</h3>
+<ul>
+<li>设备四元数是<strong>重力对齐的绝对姿态</strong>（静止 192s 只漂 1.17°），频率 10.5Hz。</li>
+<li>它只给 1 个自由度：哪条体轴朝上。<strong>没有磁力计，水平面里"哪边算前"原理上给不出</strong>——同一个动作在 4 个相差 90° 的映射下读数完全等价。最后一个自由度必须人眼看一眼（对齐操作）。</li>
+<li>固件世界系的"竖直"是 z 轴，入口要共轭一个 <code>Rx(-90°)</code>。</li>
+<li>视图公式：<code>view = Q_CAM ∘ (q∘q0⁻¹) ∘ R_pose</code>，相机常量 <code>Q_CAM = Rx(24°)</code>。</li>
+<li><strong>陀螺仪 delta ≠ 参考系真值</strong>：IMU 融合滞后 1~3 步 + 航向会漂（实测 30 秒漂 160°+）。别试图"按陀螺仪扳参考系"，正确做法是拆认领。</li>
+</ul>
+<hr>
+<h2 id="sec-20">4. 怎么复刻（可执行步骤 + 验收标准）</h2>
+<blockquote>每步都有"验收"，达到了再进下一步。这些数字来自我们的实测，可直接当测试断言。</blockquote>
+<h3 id="sec-21">步骤 1：把蓝牙连通（先解决这一步，别急着写算法）</h3>
+<p><strong>先做环境排障，顺序固定</strong>：</p>
+<ol>
+<li><strong>环境自检</strong>：浏览器是否支持 Web Bluetooth、是否安全上下文（HTTPS 或 <code>127.0.0.1</code>）。iOS 直接判不支持。</li>
+<li><strong>射频体检</strong>：<code>requestDevice({acceptAllDevices:true, optionalServices:[常见服务]})</code>，看弹窗里有没有设备。</li>
+</ol>
+<ul>
+<li>弹窗 0 台 → 电脑蓝牙/适配器驱动问题，不是魔方问题。</li>
+<li>弹窗有设备 → 射频正常，继续。</li>
+</ul>
+<ol>
+<li><strong>协议识别</strong>：连上后枚举服务 UUID，对照表判代际：</li>
+</ol>
+<ul>
+<li><code>00000010-...-fff4fff5fff6fff7</code> → GAN Gen4</li>
+<li><code>8653000a/0b/0c-43e6-47b7-9cb0-5fc21d4ae340</code> → GAN Gen2/3</li>
+<li><code>6e400001-b5a3-f393-e0a9-e50e24dc4179</code> → Nordic UART（AiCube 类）</li>
+<li><code>0000fff0</code> 族 → fff0 系列</li>
+</ul>
+<p><strong>验收</strong>：能看到魔方名字、能连上、能列服务。</p>
+<blockquote>真实案例：一台笔记本用 USB 蓝牙接收器，装的是通用驱动，射频扫 0 台；卸载该通用驱动、拔插后恢复正常。这类问题一律先查适配器，不要怀疑魔方。</blockquote>
+<h3 id="sec-22">步骤 2：拿到 MAC（四条路径，按优先级）</h3>
+<ol>
+<li><strong>AUTOMAC（推荐）</strong>：连上抓 3~5 个 fff6 包，用 3.2/3.3 的 CRC 盲搜。</li>
+<li><strong>广播 manufacturerData</strong>：<code>watchAdvertisements()</code> 读 <code>0x0001</code> 厂商数据末 6 字节反序。注意安卓/Edge 实测拿不到。</li>
+<li><strong>缓存</strong>：首次拿到后按 <code>device.id</code> 存 localStorage；<code>getDevices()</code> 静默重连时没有广播数据，必须靠缓存。</li>
+<li><strong>手输兜底</strong>：藏进高级设置。</li>
+</ol>
+<p><strong>验收</strong>：拿到形如 <code>XX:XX:XX:XX:XX:XX</code> 的地址，且能被 3.1 的密钥派生解密出 CRC 自洽的包。</p>
+<h3 id="sec-23">步骤 3：解密事件流</h3>
+<p>按 3.1 实现 AES + 重叠双 CBC + CRC 校验。解出明文后按首字节类型分派：<code>MOVE</code>（走法）、<code>FACELETS</code>（54 格状态）、<code>GYRO</code>（四元数）、<code>BATTERY</code> 等。</p>
+<p><strong>验收</strong>：静止时连续 100 包 CRC 全中；转动时能收到 MOVE；每隔一段时间有 FACELETS。</p>
+<h3 id="sec-24">步骤 4：计时</h3>
+<ul>
+<li>起表：第一次 MOVE（或打乱检测完成 + 点击）。</li>
+<li>停表：FACELETS 等于复原态（我们用一个 <code>SOLVED_FX</code> 常量比对），加 200ms 稳态确认；再给点屏兜底。</li>
+<li>停顿账：相邻事件间隔 ≥2s 的全记入停顿；"转动时间 + 停顿时间 = 总时间"要恒等。</li>
+</ul>
+<p><strong>验收</strong>：随便转一把，时间与实际相符；复原后能自动停。</p>
+<h3 id="sec-25">步骤 5：落盘</h3>
+<p>导出 JSON 至少包含：<code>moves</code>（时间戳+走法）、<code>snaps</code>（时间戳+54格）、<code>gyro</code>（时间戳+四元数）。</p>
+<p><strong>注意：必须当场导出</strong>——刷新页面后这些内存数据全空。</p>
+<p><strong>验收</strong>：导出的 JSON 能重新载入并回放。</p>
+<h3 id="sec-26">步骤 6：对账与分段</h3>
+<ul>
+<li>对账<strong>按内容对齐，不能按时间对齐</strong>：走法上报滞后快照 1~3 步，按时间对齐会产生假失配。</li>
+<li>配对算法必须"先最多、再间隔最小"（用 DP），贪心会把真身 <code>[U][E][E]</code> 排成 <code>[E][U][E]</code>。</li>
+<li>分段锚点：<code>bridge / oll / cmll / eo / lr</code>，各有判据。<strong>桥判据的 6 张白贴纸不能松</strong>——松到 5/4 张会产生假锚点（实测 <code>at</code> 不动、<code>first</code> 提前到 40/16）。</li>
+<li>LSE 按"他的停顿"切：<code>PAUSE_MS=2500</code>，真停顿 4.4~6.5 秒，正常步间 1.0~1.7 秒。段内 1~3 个长停顿切 2~4 段。</li>
+<li>表的 X2 合并只是显示，步号不动。</li>
+</ul>
+<p><strong>验收</strong>：金标准数据（我们留下的一份 65 步、已复原的记录）必须切出 65 步 / 左桥 33 / 右桥 7 / CMLL 43 这几个数；任何改动都要保它全绿。</p>
+<h3 id="sec-27">步骤 7：公式翻译</h3>
+<ul>
+<li>方向按"用户手上朝向"重命名为 U/F/R（朝上叫 U、朝自己叫 F、右手边叫 R）。</li>
+<li><strong>验证方法</strong>：另起一颗坐标系不动的模型，把翻译后的公式从头放一遍，逐步和原动画的 54 格比对，全等才算成立。</li>
+</ul>
+<p><strong>验收</strong>：金标准数据的公式翻译逐格核对通过。</p>
+<h3 id="sec-28">步骤 8：参考系审计与改判</h3>
+<ul>
+<li>先验末态顶面 = 起点顶面色；不等就自动合成（日志要说清"把哪几步按一次中层记"），多解只提示。</li>
+<li>错账探测：rot 偏 &gt;30° 的中层认领标出来，允许拆回两条外层。</li>
+<li>改判落盘 + 载入重放。</li>
+</ul>
+<p><strong>验收</strong>：手工构造一次已知错账，自动修能把步数和分段修回正确值；改判后导出再载入不丢。</p>
+<hr>
+<h2 id="sec-29">5. 踩坑清单（按代价排序）</h2>
+<table><thead><tr><th>坑</th><th>现象</th><th>正解</th></tr></thead><tbody><tr><td>CBC 解密手动异或 IV</td><td>解出来全是垃圾</td><td>库已自动异或，别手动</td></tr><tr><td>wire 首块当 <code>w[0:16]</code></td><td>包解不开</td><td>重叠双 CBC，两步解（见 3.1）</td></tr><tr><td><code>aes-128-ecb</code> 不传 iv</td><td>Node 报错</td><td>必须传 <code>null</code></td></tr><tr><td>CRC 输入拼错</td><td>验真全失败</td><td>范围 <code>plain[0:18)</code>，存储 <code>plain[18:20)</code> 小端；别漏 <code>plain[14:16]</code></td></tr><tr><td>判据类型白名单太窄</td><td>真密钥被当噪声漏掉</td><td>先用合成包自测闭环，再扫真数据</td></tr><tr><td><code>fs.cpSync(recursive)</code></td><td>本机 Node 22 上静默退出 127、零报错</td><td>改逐文件 copyFileSync</td></tr><tr><td>无头 Edge 起不来</td><td>9222 拒连</td><td>别指望端到端自动化测试，交用户开浏览器</td></tr><tr><td>vm 桩 <code>firstChild/lastChild</code></td><td>测试崩</td><td>必须是 getter</td></tr><tr><td>按时间对齐对账</td><td>恒定假失配</td><td>按内容对齐</td></tr><tr><td>松桥判据到 5/4 张</td><td>假锚点提前出现</td><td>6 张不能松</td></tr><tr><td><code>cmllAt</code> 当改善信号</td><td>27 个两笔组合都"改善"</td><td>用末态顶面判据</td></tr><tr><td>网页 CDN 不可达</td><td><code>Failed to fetch dynamically imported module</code></td><td>依赖本地化（vendor 目录）</td></tr><tr><td>微信临时目录被清</td><td>数据文件找不到</td><td>收到就复制到项目目录</td></tr><tr><td>改判不落盘</td><td>载入后又变回去</td><td>随导出走、按时间重放</td></tr></tbody></table>
+<p><strong>方法论收获</strong>：任何盲搜判据，先写一个"用已知答案加密合成数据、能精确找回"的自测，再拿去扫真数据。没有这个闭环，上面三个 cipher bug 会浪费几小时且方向全错。</p>
+<hr>
+<h2 id="sec-30">6. 陀螺仪：有啥说啥</h2>
+<h3 id="sec-31">6.1 它能做什么</h3>
+<ul>
+<li><strong>姿态跟手</strong>：让 3D 画面跟着手里魔方转（需一次人工对齐确定最后 1 个自由度）。</li>
+<li><strong>佐证中层</strong>：快照区分不了 <code>R+L'</code> 和 <code>M</code>，陀螺仪是少数能作证的信息源。</li>
+<li><strong>尾步修正</strong>：引擎里有一段逻辑依赖陀螺仪数据，没有它修正不完整（实测 65 步只修到 71 步的状态）。</li>
+</ul>
+<h3 id="sec-32">6.2 它的边界（别指望）</h3>
+<ul>
+<li><strong>四元数是重力对齐的绝对姿态，只给"哪条轴朝上"</strong>。没有磁力计，"水平面里哪边是前"<strong>原理上求不出来</strong>。</li>
+<li><strong>陀螺仪 delta ≠ 参考系真值</strong>：融合滞后 1~3 步，航向 30 秒能漂 160°+。</li>
+<li>我们试过"按陀螺仪扳参考系"，<strong>实验证伪</strong>。正确做法是把错的认领拆回来。</li>
+</ul>
+<h3 id="sec-33">6.3 没有陀螺仪会怎样</h3>
+<ul>
+<li>简约计时器：<strong>能用</strong>。它主要靠 FACELETS 快照分段，陀螺仪只进导出日志；影响的是补步/尾步修正的精度。</li>
+<li>完整版：<strong>基本用不了姿态/参考系功能</strong>。3D 朝向、朝向翻译、参考系审计都吃陀螺仪，没有就退化成"只靠快照"，参考系一歪整把就废。</li>
+</ul>
+<blockquote>结论：想要完整分析，需要带陀螺仪的魔方；只想要计时和粗分段，不带也能用。</blockquote>
+<hr>
+<h2 id="sec-34">7. 没做的、以及别人可以怎么接</h2>
+<h3 id="sec-35">7.1 明确没做</h3>
+<table><thead><tr><th>项</th><th>状态</th><th>建议</th></tr></thead><tbody><tr><td>GAN 以外品牌驱动</td><td>只识别服务，不做驱动</td><td>见 7.2</td></tr><tr><td>iOS 蓝牙</td><td>网页 API 不支持</td><td>纯计时可用；蓝牙需原生 App</td></tr><tr><td>陀螺仪自动定参考系</td><td>实验证伪，未做</td><td>人工对齐一次</td></tr><tr><td>WCA 标准打乱</td><td>没做</td><td>随机步打乱容易；随机状态需求解器</td></tr><tr><td>整把最优解（Kociemba 两阶段）</td><td>没做</td><td>我们的求解器只解左右桥（见 3.7）</td></tr><tr><td>完整版手机适配</td><td>没做</td><td>屏幕太挤</td></tr><tr><td>PWA 安装到桌面</td><td>没做</td><td>加 manifest + service worker</td></tr><tr><td>CMLL 全集教学</td><td>做了 43 条数据但未并入计时器查询</td><td>数据在项目里</td></tr></tbody></table>
+<h3 id="sec-36">7.2 其他品牌怎么做（通用路线，六步）</h3>
+<ol>
+<li><strong>抓包</strong>：用能录原始 BLE 通知的工具，连上目标魔方，转 10 下，导出 JSON（时间+服务+特征+hex）。</li>
+<li><strong>认服务 UUID</strong>：对照 3.1 的服务表；新 UUID 就记为新族。</li>
+<li><strong>找密钥来源</strong>：GAN 是 MAC 反序；别的品牌可能是设备 ID、名字尾、或固定盐。看公开驱动（cubing.js 支持表）有没有现成结论。</li>
+<li><strong>找校验 oracle</strong>：找包里的 CRC / 校验和。有校验就能做盲搜（2⁻¹⁶ 过滤）；没有就只能靠明文统计特征。</li>
+<li><strong>小空间盲搜</strong>：从最小假设空间开始试（名字尾 + 已知 OUI → 256），<strong>不要一上来就刚 2⁴⁸</strong>。判据先拿合成包自测。</li>
+<li><strong>写驱动</strong>：把解出的事件映射成 <code>{MOVE, FACELETS, GYRO}</code> 三类，后面的计时/回看/分段逻辑都能复用。</li>
+</ol>
+<p><strong>第一步永远是蓝牙问题</strong>：先按步骤 1 的排障顺序确认适配器和射频，再怀疑协议。很多"连不上"其实是电脑蓝牙驱动，不是魔方。</p>
+<h3 id="sec-37">7.3 分段的哲学（给想改的人）</h3>
+<ul>
+<li>桥式之后是固定的 CMLL + LSE，分段的意义是让人看见"哪一段慢"。</li>
+<li>我们把"换角公式"后置到 LSE 里顺手做——但要注意：那两条换角公式<strong>会动 U 层棱</strong>，必须插在 M2 送棱之前，否则会把已就位的蓝黄/绿黄棱搅乱。</li>
+<li>也就是说：<strong>顺序可调，但要算清楚每步动了哪些块</strong>。仓库里的 <code>tools/probe-cmll-defer.cjs</code> 就是干这个的——用状态模型把一条公式对棱/角/朝向/中层的影响全打出来。</li>
+</ul>
+<hr>
+<h2 id="sec-38">8. 仓库内容导航</h2>
+<pre><code>（本目录为交接报告原件；开源仓库另见 sibling 目录 cube-tools-oss/）
+
+完整源码与工具在原始工作区，交接时按以下清单挑选：
+- 魔方实时镜像.html              完整版（单文件）
+- 简约计时器/timer.html           简约版（单文件）
+- 简约计时器/pure.html            纯计时（单文件）
+- 简约计时器/gan-web-bluetooth-patched.mjs   驱动（含 AUTOMAC 钩子）
+- 简约计时器/vendor/*.mjs         本地化的依赖（rxjs/aes-js/tslib）
+- src/solver-core.js / solver-search.js      桥式求解器
+- tools/test-*.cjs                23 个回归测试
+- tools/serve.cjs                 本地静态服务（127.0.0.1）
+- tools/probe-cmll-defer.cjs      公式影响探针</code></pre>
+<blockquote>注：源码中可能残留开发期常量与个人路径，开源前请按第 0 章脱敏规则过一遍。</blockquote>
+<hr>
+<h2 id="sec-39">9. 最后一句</h2>
+<p>这个项目最值钱的不是某个公式，而是三条方法论：</p>
+<ol>
+<li><strong>CRC 自洽 = 极强 oracle</strong>，把不可能的搜索压到毫秒级。</li>
+<li><strong>数据等价的地方，换个信息源作证</strong>（逐格抓不到中层，就用陀螺仪 + 快照时序）。</li>
+<li><strong>判据先自测闭环再上真数据</strong>，否则 cipher 层的 bug 会把你带沟里。</li>
+</ol>
+<p>祝复刻顺利。</p></main>
+</div>
+</body>
+</html>
